@@ -10,7 +10,7 @@ const PARTNERS = [
   { id: 'shadowpay',   name: 'ShadowPay',   url: 'https://shadowpay.com/ru/',        color: '#ec4899' },
   { id: 'tradeit',     name: 'Tradeit.gg',  url: 'https://tradeit.gg/ru/csgo/store', color: '#6366f1' },
   { id: 'dmarket',     name: 'DMarket',     url: 'https://dmarket.com/ru/',          color: '#22c55e' },
-  { id: 'waxpeer',     name: 'Waxpeer',     url: 'https://waxpeer.com/ru/',          color: '#10b981' },
+  { id: 'waxpeer',     name: 'Waxpeer',     url: 'https://waxpeer.com/r/chipichipi', color: '#10b981', badge: 'Партнёр', refOnly: true },
   { id: 'bitskins',    name: 'Bitskins',    url: 'https://bitskins.com/',            color: '#f97316' }
 ];
 const WEARS = { FN: 'Прямо с завода', MW: 'Немного поношенное', FT: 'После полевых', WW: 'Поношенное', BS: 'Закалённое в боях', '-': 'Без износа' };
@@ -21,6 +21,8 @@ const POPULAR = ['AK-47 | Redline', 'AWP | Asiimov', 'M4A4 | Desolate Space', 'U
 // Ссылка на сам скин + параметры из ссылки партнёра (например rf=422724).
 // Чужие домены из прайса не принимаем: тогда ведём на обычную ссылку партнёра.
 function buyUrl(partner, itemUrl) {
+  // refOnly: реф-ссылка не умеет вести на скин, поэтому всегда открываем её (название уже скопировано)
+  if (partner.refOnly) return partner.url;
   try {
     const base = new URL(partner.url), item = new URL(itemUrl);
     const domain = base.hostname.replace(/^www\./, '');
