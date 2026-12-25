@@ -10,8 +10,7 @@ const PARTNERS = [
   { id: 'shadowpay',   name: 'ShadowPay',   url: 'https://shadowpay.com/ru/',        color: '#ec4899' },
   { id: 'tradeit',     name: 'Tradeit.gg',  url: 'https://tradeit.gg/ru/csgo/store', color: '#6366f1' },
   { id: 'dmarket',     name: 'DMarket',     url: 'https://dmarket.com/ru/',          color: '#22c55e' },
-  { id: 'waxpeer',     name: 'Waxpeer',     url: 'https://waxpeer.com/r/chipichipi', color: '#10b981', badge: 'Партнёр', refOnly: true },
-  { id: 'bitskins',    name: 'Bitskins',    url: 'https://bitskins.com/',            color: '#f97316' }
+  { id: 'waxpeer',     name: 'Waxpeer',     url: 'https://waxpeer.com/r/chipichipi', color: '#10b981', badge: 'Партнёр', refOnly: true }
 ];
 const WEARS = { FN: 'Прямо с завода', MW: 'Немного поношенное', FT: 'После полевых', WW: 'Поношенное', BS: 'Закалённое в боях', '-': 'Без износа' };
 const ALIASES = { 'калаш': 'ak-47', 'ак': 'ak-47', 'авп': 'awp', 'эмка': 'm4a', 'юсп': 'usp-s', 'глок': 'glock', 'дигл': 'desert eagle',
