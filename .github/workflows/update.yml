@@ -1,0 +1,22 @@
+name: update-prices
+on:
+  schedule: [{cron: "17 */3 * * *"}]
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/cache@v4
+        with: {path: cache, key: "prices-${{ github.run_id }}", restore-keys: prices-}
+      - run: pip install -r requirements.txt && python build.py
+      - run: mkdir site && cp -r index.html app.js data site/
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - uses: actions/deploy-pages@v4
