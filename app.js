@@ -496,7 +496,7 @@ page.appendChild(comparePane);
 const sections = document.createElement('div');
 sections.className = 'sections';
 sections.setAttribute('role', 'tablist');
-sections.innerHTML = '<button type="button" role="tab" data-section="compare">Сравнение цен</button><button type="button" role="tab" data-section="builder">Сборка сета</button>';
+sections.innerHTML = '<button type="button" role="tab" data-section="builder">Сборка сета</button><button type="button" role="tab" data-section="compare">Сравнение цен</button>';
 page.prepend(sections);
 function showSection(name) {
   builder.hidden = name !== 'builder';
