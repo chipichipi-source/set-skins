@@ -507,9 +507,9 @@ sections.addEventListener('click', e => {
   const b = e.target.closest('[data-section]');
   if (!b) return;
   showSection(b.dataset.section);
-  history.replaceState(null, '', b.dataset.section === 'builder' ? '#builder' : location.pathname);
+  history.replaceState(null, '', b.dataset.section === 'compare' ? '#compare' : location.pathname);
 });
-showSection(location.hash === '#builder' ? 'builder' : 'compare');
+showSection(location.hash === '#compare' ? 'compare' : 'builder');
 
 // ---------- Подиум партнёров ----------
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -564,7 +564,8 @@ $('items').addEventListener('click', e => {
 $('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="cta-trade">⇄ Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
 $('tradeSet').addEventListener('click', () => goTrade(mySet.map(i => i.name), 'my_set'));
 document.head.insertAdjacentHTML('beforeend', `<style>
-  aside.drawer{top:50%;left:50%;right:auto;bottom:auto;width:min(1040px,96vw);max-width:none;height:auto;max-height:92vh;border:1px solid var(--border);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;transition:.22s ease;overflow:hidden}
+  aside.drawer{top:50%;left:50%;right:auto;bottom:auto;width:min(1040px,96vw);max-width:none;height:auto;max-height:92vh;border:1px solid var(--border);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;transition:none;overflow:hidden}
+  body.anim aside.drawer{transition:.22s ease}
   aside.drawer.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}
   aside.drawer .drawer-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-content:start;overflow-y:auto;min-height:120px}
   aside.drawer .drawer-body .empty-state{grid-column:1/-1}
@@ -593,3 +594,78 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   }
 </style>`);
 if (db) renderSet();
+
+// ---------- Готовые сеты в один клик ----------
+const BUDGET_SLOTS = ['Glock-18', 'MP9', 'MAC-10', 'P250', 'SSG 08', 'FAMAS', 'Galil AR'];
+const WEAPON_SLOTS = SLOTS.map(s => s.id).filter(id => id !== 'knife' && id !== 'gloves');
+const ALL_SLOTS = SLOTS.map(s => s.id);
+const PRESETS = [
+  { title: 'Красный старт', color: 'red', budget: 1000, slots: BUDGET_SLOTS, hex: '#ef4444' },
+  { title: 'Красный боевой', color: 'red', budget: 5000, slots: WEAPON_SLOTS, hex: '#f43f5e' },
+  { title: 'Синий лёд', color: 'blue', budget: 15000, slots: ALL_SLOTS, hex: '#3b82f6' },
+  { title: 'Фиолетовая ночь', color: 'purple', budget: 30000, slots: ALL_SLOTS, hex: '#a855f7' },
+  { title: 'Изумруд', color: 'green', budget: 60000, slots: ALL_SLOTS, hex: '#22c55e' },
+  { title: 'Чёрный премиум', color: 'black', budget: 150000, slots: ALL_SLOTS, hex: '#e5c07b' }
+];
+const presetBox = document.createElement('div');
+presetBox.className = 'presets-wrap';
+presetBox.innerHTML = `<h2>Готовые сеты</h2><p>Нажмите на любой, цены подставятся сами</p><div class="presets">${PRESETS.map((p, i) => `<button type="button" class="preset" data-preset="${i}" style="--c:${p.hex}">
+  <span class="preset-art"></span><span class="preset-title">${p.title}</span>
+  <span class="preset-meta"><b>до ${rub(p.budget)}</b><i>${p.slots.length} предметов</i></span></button>`).join('')}</div>`;
+builder.prepend(presetBox);
+builder.querySelector('h2:not(.presets-wrap h2)').textContent = 'Или соберите свой';
+presetBox.addEventListener('click', async e => {
+  const b = e.target.closest('[data-preset]');
+  if (!b || !db) return;
+  const p = PRESETS[+b.dataset.preset];
+  $('setColor').value = p.color; $('setBudget').value = p.budget; $('setWear').value = '';
+  builder.querySelectorAll('[data-slot]').forEach(c => { c.checked = p.slots.includes(c.dataset.slot); });
+  presetBox.querySelectorAll('.preset').forEach(x => x.classList.toggle('active', x === b));
+  await buildSet(false);
+  $('setResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+// картинки на карточках: три самых заметных скина этого цвета, которые влезают в бюджет
+async function presetArt() {
+  if (!db) return setTimeout(presetArt, 150);
+  if (!await loadSets()) return;
+  PRESETS.forEach((p, i) => {
+    const art = presetBox.querySelector(`[data-preset="${i}"] .preset-art`);
+    const used = [];
+    SLOTS.filter(sl => p.slots.includes(sl.id)).forEach(sl => {
+      if (used.length >= 3) return;
+      const best = setData.filter(s => s.color === p.color && sl.test(s) && s.img)
+        .map(s => ({ s, p: Math.max(0, ...Object.values(s.best).map(o => o.p).filter(v => v <= p.budget * 0.4)) }))
+        .filter(x => x.p).sort((a, b) => b.p - a.p)[0];
+      if (best) used.push(best.s);
+    });
+    art.innerHTML = used.map(s => `<img src="${esc(s.img)}" alt="" loading="lazy">`).join('');
+    art.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
+  });
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .presets-wrap{margin-bottom:26px}
+  .presets-wrap h2{font-size:22px;margin-bottom:2px}
+  .presets-wrap p{color:var(--text-muted);font-size:13px;margin-bottom:14px}
+  .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .preset{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 16px 16px;border-radius:18px;color:#fff;cursor:pointer;
+    border:1px solid color-mix(in srgb,var(--c) 45%,transparent);
+    background:radial-gradient(120% 90% at 80% 0%,color-mix(in srgb,var(--c) 42%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--c) 18%,#111827),#0b1020);
+    transition:transform .18s,box-shadow .18s,border-color .18s}
+  .preset:hover,.preset.active{transform:translateY(-4px);border-color:var(--c);box-shadow:0 14px 34px color-mix(in srgb,var(--c) 40%,transparent)}
+  .preset-art{position:relative;display:block;height:110px}
+  .preset-art img{position:absolute;width:56%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));transition:transform .2s}
+  .preset-art img:nth-child(1){left:22%;z-index:2}
+  .preset-art img:nth-child(2){left:-6%;top:8%;width:46%;height:82%;transform:rotate(-9deg);opacity:.9}
+  .preset-art img:nth-child(3){right:-6%;top:8%;width:46%;height:82%;transform:rotate(9deg);opacity:.9}
+  .preset:hover .preset-art img:nth-child(1){transform:scale(1.1)}
+  .preset-title{font-size:18px;font-weight:800}
+  .preset-meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .preset-meta b{background:var(--c);color:#0b1020;padding:3px 10px;border-radius:999px;font-size:13px;white-space:nowrap}
+  .preset-meta i{font-style:normal;font-size:12px;opacity:.7;white-space:nowrap}
+  #setResult{scroll-margin-top:90px}
+  @media(max-width:700px){.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .preset{padding:10px}.preset-art{height:70px}.preset-title{font-size:14px}.preset-meta{flex-direction:column;align-items:flex-start;gap:4px}}
+</style>`);
+presetArt();
+
+setTimeout(() => document.body.classList.add('anim'), 400); // чтобы окно сета не мигало при загрузке
