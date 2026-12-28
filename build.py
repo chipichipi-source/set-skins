@@ -124,6 +124,8 @@ def waxpeer():
 
 SOURCES = {"waxpeer": waxpeer, "lis-skins": lis, "market-csgo": market_csgo, "skinport": skinport}
 
+PARTNER_SOURCES = {"lis-skins", "waxpeer"}     # добавил реф-ссылку площадке с ценами — впиши сюда
+
 
 def collect_prices(now):
     """Цены по площадкам. Если площадка упала, берём прошлый кэш, пока он не устарел."""
@@ -302,7 +304,7 @@ def main():
             # для подбора сета: только цены, подтверждённые хотя бы двумя площадками
             good = [(o["p"], src) for src, o in offers.items() if not o.get("outlier")]
             st_flag, wear = key.split("|")
-            shown = [g for g in good if g[1] not in HIDDEN]
+            shown = [g for g in good if g[1] in PARTNER_SOURCES]     # в сетах только партнёры
             if st_flag == "0" and len(good) >= 2 and shown:
                 price, src = min(shown)
                 best[wear] = {"p": price, "src": src, "wear": wear, "hash": hash_name, "url": offers[src]["url"]}

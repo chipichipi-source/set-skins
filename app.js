@@ -121,17 +121,24 @@ function render() {
   $('bar').innerHTML = `<div class="active-skin-title"><span>${esc(item.hash)}</span><span class="meta-pill">цен: ${priced}</span></div>
     <div class="sort-hint">${item.median ? 'Медиана рынка: <strong>' + rub(item.median) + '</strong>' : 'Медиана появится при ценах с 3 площадок'}${phases.length && !phase ? ' • показана самая дешёвая фаза' : ''}</div>`;
 
-  $('offers').innerHTML = '<div class="partners-grid">' + list.map(({ p, o }) => {
+  // Партнёры с нормальной ценой — крупно сверху (до трёх), остальные обычными карточками ниже.
+  const top = list.filter(x => x.p.badge && !(x.o && x.o.outlier)).slice(0, 3);
+  const cheapest = Math.min(...list.filter(x => x.o && !x.o.outlier).map(x => x.o.p));
+  const card = ({ p, o }, place) => {
     const diff = o && item.median ? Math.round((o.p / item.median - 1) * 100) : null;
     const badge = o && o.outlier ? '<span class="diff-badge diff-even">проверьте</span>'
       : diff === null ? '' : `<span class="diff-badge ${diff < 0 ? 'diff-cheaper' : diff > 0 ? 'diff-pricier' : 'diff-even'}">${diff > 0 ? '+' : ''}${diff}%</span>`;
-    return `<article class="partner-card">
+    const tag = place === 1 && o ? `<span class="top-tag">${o.p <= cheapest ? 'Самая низкая цена' : 'Лучшая цена у партнёров'}</span>` : '';
+    return `<article class="partner-card${place ? ' top-card top-' + place : ''}">${tag}
       <div class="card-top"><div class="partner-name-wrap"><span class="color-dot" style="background:${p.color}"></span><span class="partner-name">${p.name}</span>${p.badge ? `<span class="top-badge">${p.badge}</span>` : ''}</div>${badge}</div>
       <div class="skin-preview">${skin.img ? `<img src="${esc(skin.img)}" alt="" loading="lazy" width="120" height="90" style="object-fit:contain">` : ''}</div>
       <div class="card-price-block"><span class="card-skin-label">${esc(WEARS[wear])}</span>${o ? `<span class="card-price">${rub(o.p)}</span>` : '<span class="no-price">Цена на сайте</span>'}</div>
       <div class="card-actions"><a class="btn-buy" href="${esc(buyUrl(p, o && o.url))}" target="_blank" rel="sponsored noopener" data-buy="${p.id}">${o ? 'Купить' : 'Открыть'}</a>
       ${o ? `<button type="button" class="btn-add-mini" data-add="${p.id}" aria-label="Добавить в сет">+</button>` : ''}</div></article>`;
-  }).join('') + '</div>';
+  };
+  const rest = list.filter(x => !top.includes(x));
+  $('offers').innerHTML = (top.length ? `<div class="podium">${top.map((x, i) => card(x, i + 1)).join('')}</div>` : '')
+    + (rest.length ? `<div class="rest-title">Другие площадки для сравнения</div><div class="partners-grid">${rest.map(x => card(x)).join('')}</div>` : '');
   $('offers').querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
 }
 
@@ -485,3 +492,24 @@ sections.addEventListener('click', e => {
   history.replaceState(null, '', b.dataset.section === 'builder' ? '#builder' : location.pathname);
 });
 showSection(location.hash === '#builder' ? 'builder' : 'compare');
+
+// ---------- Подиум партнёров ----------
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .podium{display:flex;gap:16px;justify-content:center;align-items:flex-end;margin:14px 0 26px}
+  .podium .top-card{flex:1;max-width:340px;position:relative;border:2px solid var(--pod,#f59e0b);box-shadow:0 0 24px rgba(245,158,11,.22)}
+  .podium .top-1{order:2;max-width:400px;padding-top:26px;padding-bottom:26px;box-shadow:0 0 38px rgba(245,158,11,.45)}
+  .podium .top-2{order:1}.podium .top-3{order:3}
+  .podium .card-price{font-size:1.7rem}.podium .top-1 .card-price{font-size:2.2rem}
+  .podium .btn-buy{font-size:1.05rem;min-height:48px;display:flex;align-items:center;justify-content:center}
+  .top-tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#f59e0b;color:#111;font-weight:700;font-size:.75rem;padding:3px 12px;border-radius:999px}
+  .rest-title{margin:0 0 10px;opacity:.65;font-size:.9rem}
+  @media(max-width:700px){.podium{flex-direction:column;align-items:stretch;gap:14px}
+    .podium .top-card,.podium .top-1{order:0;max-width:none;padding-top:16px;padding-bottom:14px}
+    .podium .card-price,.podium .top-1 .card-price{font-size:1.35rem}}
+</style>`);
+if (db) render();
+
+// ---------- Обмен скинов на LIS-SKINS ----------
+$('openSet').insertAdjacentHTML('beforebegin', '<a id="trade" class="chip-btn" href="https://lis-skins.com/trade/?rf=422724" target="_blank" rel="sponsored noopener" style="text-decoration:none;margin-left:auto;margin-right:8px;white-space:nowrap">⇄ Обмен<span class="trade-long"> скинов на LIS</span></a>');
+document.head.insertAdjacentHTML('beforeend', '<style>@media(max-width:700px){.trade-long{display:none}}</style>');
+$('trade').addEventListener('click', () => track('partner_click', { partner: 'lis-skins', from: 'trade' }));
