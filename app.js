@@ -669,3 +669,84 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 presetArt();
 
 setTimeout(() => document.body.classList.add('anim'), 400); // чтобы окно сета не мигало при загрузке
+
+// ---------- Сет под мой инвентарь ----------
+const INVENTORY_API = 'https://setskins-inv.chasi2716.workers.dev/';
+let priceList = null, inventoryTotal = 0, inventoryNames = [];
+const invBox = document.createElement('div');
+invBox.className = 'inv';
+invBox.innerHTML = `<h2>Сет под мой инвентарь</h2>
+  <p>Вставьте ссылку на профиль Steam: посчитаем скины и соберём сет на эту сумму. Пароль и API-ключ не нужны.</p>
+  <form id="invForm"><input id="invUrl" type="text" placeholder="https://steamcommunity.com/id/ваш_ник" autocomplete="off">
+    <button type="submit" class="btn-set" id="invGo">Оценить</button></form>
+  <div id="invResult" aria-live="polite"></div>`;
+presetBox.after(invBox);
+try { $('invUrl').value = localStorage.getItem('setskins_profile') || ''; } catch {}
+
+$('invForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const profile = $('invUrl').value.trim(), out = $('invResult');
+  if (!profile || !db) return;
+  out.innerHTML = '<p>Загружаем инвентарь…</p>'; $('invGo').disabled = true;
+  try {
+    const r = await fetch(`${INVENTORY_API}?profile=${encodeURIComponent(profile)}`);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Не получилось загрузить инвентарь');
+    if (!priceList) {
+      const p = await fetch(`data/prices.json?v=${db.built}`);
+      if (!p.ok) throw new Error('Цены пока не готовы, зайдите позже');
+      priceList = await p.json();
+    }
+    try { localStorage.setItem('setskins_profile', profile); } catch {}
+    const rows = data.items.map(i => ({ ...i, p: priceList[i.name] || 0 })).filter(i => i.p)
+      .sort((a, b) => b.p * b.n - a.p * a.n);
+    inventoryTotal = rows.reduce((sum, i) => sum + i.p * i.n, 0);
+    inventoryNames = rows.map(i => i.name);
+    const skipped = data.items.length - rows.length;
+    if (!rows.length) { out.innerHTML = '<p>Не нашли в инвентаре предметов с ценой.</p>'; return; }
+    out.innerHTML = `<div class="inv-total"><span>Инвентарь стоит примерно</span><b>${rub(inventoryTotal)}</b></div>
+      <ul class="inv-list">${rows.slice(0, 6).map(i => `<li><span>${esc(i.name)}${i.n > 1 ? ` × ${i.n}` : ''}</span><strong>${rub(i.p * i.n)}</strong></li>`).join('')}</ul>
+      <p class="inv-note">${rows.length > 6 ? `И ещё позиций: ${rows.length - 6}. ` : ''}${skipped ? `Без цены: ${skipped}. ` : ''}Оценка по ценам лотов на площадках, при продаже выйдет меньше из-за комиссий.</p>
+      <div class="inv-actions"><select id="invColor">${$('setColor').innerHTML}</select>
+        <button type="button" class="btn-set" data-inv="build">Собрать сет на ${rub(inventoryTotal)}</button>
+        <button type="button" class="cta-trade" data-inv="trade">⇄ Обменять на LIS</button></div>`;
+    $('invColor').value = $('setColor').value;
+    track('inventory_loaded', { items: rows.length });
+  } catch (err) {
+    const msg = err instanceof TypeError ? 'Нет связи с сервером, попробуйте позже' : err.message;
+    out.innerHTML = `<p class="inv-error">${esc(msg)}</p>`;
+  } finally { $('invGo').disabled = false; }
+});
+
+$('invResult').addEventListener('click', async e => {
+  const b = e.target.closest('[data-inv]');
+  if (!b) return;
+  if (b.dataset.inv === 'trade') return goTrade(inventoryNames, 'inventory');
+  // чем меньше бюджет, тем меньше слотов, иначе сет не влезет
+  const slots = inventoryTotal < 3000 ? BUDGET_SLOTS : inventoryTotal < 10000 ? WEAPON_SLOTS : ALL_SLOTS;
+  builder.querySelectorAll('[data-slot]').forEach(c => { c.checked = slots.includes(c.dataset.slot); });
+  $('setColor').value = $('invColor').value; $('setBudget').value = Math.floor(inventoryTotal); $('setWear').value = '';
+  await buildSet(false);
+  $('setResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .inv{margin-bottom:26px;padding:18px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(135deg,rgba(59,130,246,.16),rgba(168,85,247,.12))}
+  .inv h2{font-size:20px;margin-bottom:4px}
+  .inv p{color:var(--text-muted);font-size:13px;margin:6px 0}
+  #invForm{display:flex;gap:8px;margin-top:10px}
+  #invUrl{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:16px}
+  #invForm .btn-set{width:auto;padding:0 22px}
+  .inv-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .inv-total b{font-size:28px}
+  .inv-list{list-style:none;margin:10px 0 0;padding:0}
+  .inv-list li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .inv-list span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .inv-list strong{white-space:nowrap}
+  .inv-error{color:#fca5a5 !important}
+  .inv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .inv-actions select{padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:15px}
+  .inv-actions .btn-set,.inv-actions .cta-trade{width:auto;padding:12px 18px;justify-content:center}
+  @media(max-width:700px){.inv{padding:12px}#invForm{flex-direction:column}#invForm .btn-set{padding:12px;justify-content:center}
+    .inv-actions>*{width:100% !important}}
+</style>`);

@@ -328,6 +328,14 @@ def main():
                          "near": (colors.get(s["id"]) or {}).get("m", {})})
     index.sort(key=lambda s: s["name"])
     save(DATA / "set.json", sets)     # грузится только при сборке сета
+    # цены всех предметов (кейсы, стикеры и т.д.) для оценки инвентаря
+    names = {n for f in feeds.values() for n in f["items"] if not n.startswith("wait:") and not re.search(r"\S\|", n)}
+    prices = {}
+    for n in names:
+        found = [o["p"] for o in offers_for(feeds, n).values() if not o.get("outlier")]
+        if found:
+            prices[n] = round(statistics.median(found))
+    save(DATA / "prices.json", prices)
     save(DATA / "index.json", {"built": now, "sources": {k: v["time"] for k, v in feeds.items()},
                               "skins": index})
     print(f"готово: {len(index)} скинов, площадок с ценами: {len(feeds)}")
