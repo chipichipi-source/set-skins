@@ -146,13 +146,20 @@ function renderSet() {
   try { localStorage.setItem('setskins', JSON.stringify(mySet)); } catch (e) {}
   $('count').textContent = mySet.length;
   $('total').textContent = rub(mySet.reduce((s, i) => s + (+i.price || 0), 0));
-  $('items').innerHTML = mySet.length ? mySet.map((i, n) => `<div class="set-item"><div class="set-item-info"><div class="set-item-name" title="${esc(i.name)}">${esc(i.name)}</div>
-    <div class="set-item-meta">${esc(i.source)} • <strong>${rub(+i.price || 0)}</strong>${i.opened ? ' • открыт ✓' : ''}</div></div>
-    <div class="set-actions">${goLink(i, n, 'Купить', 'chip-btn')}<button type="button" class="btn-remove" data-remove="${n}" aria-label="Удалить">✕</button></div></div>`).join('')
-    : '<div class="empty-state">Пока пусто. Нажмите <strong>+</strong> на карточке с ценой.</div>';
+  $('items').innerHTML = mySet.length ? mySet.map((i, n) => {
+    const skin = skinOf(i.name), wearName = (i.name.match(/\(([^)]+)\)$/) || [])[1] || '';
+    return `<article class="set-card${i.opened ? ' done' : ''}">
+      <button type="button" class="set-x" data-remove="${n}" aria-label="Удалить">✕</button>
+      <div class="set-img">${skin && skin.img ? `<img src="${esc(skin.img)}" alt="" loading="lazy">` : ''}</div>
+      <div class="set-item-name" title="${esc(i.name)}">${esc(skin ? skin.name : i.name)}</div>
+      <div class="set-item-meta">${esc(wearName)} • ${esc(i.source)}${i.opened ? ' • открыт ✓' : ''}</div>
+      <strong class="set-price">${rub(+i.price || 0)}</strong>
+      <div class="set-card-actions">${goLink(i, n, 'Купить', 'btn-buy')}<button type="button" class="chip-btn" data-change="${n}">Заменить</button></div></article>`;
+  }).join('') : '<div class="empty-state">Пока пусто. Соберите сет по цвету или нажмите <strong>+</strong> на карточке с ценой.</div>';
+  $('tradeSet').hidden = !mySet.length;
   const next = mySet.findIndex(i => !i.opened), done = mySet.filter(i => i.opened).length;
   $('buyAll').innerHTML = !mySet.length ? ''
-    : next >= 0 ? goLink(mySet[next], next, `${done ? 'Следующий' : 'Купить всё'}: ${done + 1} из ${mySet.length}`, 'btn-set')
+    : next >= 0 ? goLink(mySet[next], next, `${done ? 'Следующий' : 'Купить по очереди'}: ${done + 1} из ${mySet.length}`, 'btn-set')
     : '<button type="button" class="btn-clear" data-restart>Все открыты. Пройти заново</button>';
 }
 function goLink(item, n, text, cls) {
@@ -356,7 +363,7 @@ function renderBuilt() {
   if (!built.length) { out.innerHTML = `<div class="empty-state">Ничего не подобралось. ${notes} Увеличьте бюджет или смените цвет.</div>`; return; }
   const total = built.reduce((sum, s) => sum + s.best.p, 0);
   out.innerHTML = `<div class="active-skin-bar" style="margin-bottom:12px"><div class="active-skin-title">Итого: ${rub(total)} <span class="meta-pill">из ${rub(budget)}</span>${total > budget ? `<span class="diff-badge diff-pricier">сверх бюджета на ${rub(total - budget)}</span>` : ''}</div>
-      <div class="set-actions"><button type="button" class="chip-btn" data-act="shuffle">Другой вариант</button><button type="button" class="chip-btn" data-act="save">Сохранить в «Мой сет»</button></div></div>
+      <div class="set-actions"><button type="button" class="chip-btn" data-act="shuffle">Другой вариант</button></div></div>
     <div class="partners-grid">${picks.map((x, i) => {
       const s = x.item, partner = PARTNERS.find(p => p.id === s.best.src);
       return `<article class="partner-card">
@@ -365,7 +372,9 @@ function renderBuilt() {
         <div class="card-price-block"><span class="card-skin-label">${esc(WEARS[s.best.wear])} • ${partner.name}${s.similar ? ' • похожий оттенок' : ''}</span><span class="card-price">${rub(s.best.p)}</span></div>
         <div class="card-actions"><a class="btn-buy" href="${esc(buyUrl(partner, s.best.url))}" target="_blank" rel="sponsored noopener" data-pick="${i}">Купить</a>
           <button type="button" class="chip-btn" data-swap="${i}">Заменить</button></div></article>`;
-    }).join('')}</div>${notes ? `<p class="sort-hint" style="margin-top:10px">${notes}</p>` : ''}`;
+    }).join('')}</div>${notes ? `<p class="sort-hint" style="margin-top:10px">${notes}</p>` : ''}
+    <div class="set-cta"><button type="button" class="btn-set cta-main" data-act="open">Оформить этот сет →</button>
+      <button type="button" class="cta-trade" data-act="trade">⇄ Есть свои скины? Обменять их на LIS</button></div>`;
 }
 
 // ---------- Замена одного предмета ----------
@@ -410,7 +419,7 @@ function openSwap(index) {
     const same = list.filter(s => s.name === name), ok = same.filter(s => s.best.p <= room);
     return ok.length ? ok[ok.length - 1] : same[0];
   }).filter(s => s.name !== x.item.name).sort((a, b) => (a.best.p > room) - (b.best.p > room) || b.best.p - a.best.p);
-  swap = { index, room, options: [...perSkin(variantsOf(exact, topOnly)), ...perSkin(variantsOf(close, topOnly, { similar: true }))] };
+  swap = { index, room, now: x.item.best.p, options: [...perSkin(variantsOf(exact, topOnly)), ...perSkin(variantsOf(close, topOnly, { similar: true }))] };
   $('swapTitle').textContent = `${x.slot.name}: замена`;
   $('swapSearch').value = '';
   renderSwap();
@@ -418,7 +427,7 @@ function openSwap(index) {
   $('swapList').scrollTop = 0;
 }
 function renderSwap() {
-  const q = $('swapSearch').value.toLowerCase().trim(), now = view.picks[swap.index].item.best.p;
+  const q = $('swapSearch').value.toLowerCase().trim(), now = swap.now;
   const rows = swap.options.map((s, i) => ({ s, i })).filter(r => r.s.name.toLowerCase().includes(q));
   $('swapList').innerHTML = rows.length ? rows.map(({ s, i }) => {
     const diff = s.best.p - now;
@@ -434,7 +443,12 @@ swapBack.addEventListener('click', e => {
   if (e.target === swapBack) return closeSwap();
   const row = e.target.closest('[data-choose]');
   if (!row) return;
-  const item = swap.options[+row.dataset.choose], x = view.picks[swap.index];
+  const item = swap.options[+row.dataset.choose];
+  if (swap.mine) {
+    mySet[swap.index] = { name: item.best.hash, source: PARTNERS.find(p => p.id === item.best.src).name, price: item.best.p, url: item.best.url };
+    closeSwap(); renderSet(); return;
+  }
+  const x = view.picks[swap.index];
   x.item = item; x.list = [item]; x.pinned = true;
   pins.set(x.slot.id, item);
   closeSwap(); renderBuilt();
@@ -457,9 +471,13 @@ $('setResult').addEventListener('click', e => {
     const s = built[+t.dataset.pick];
     copy(s.best.hash); track('partner_click', { partner: s.best.src, item: s.best.hash, from: 'set_builder' });
   } else if (t.dataset.act === 'shuffle') buildSet(true);
-  else {
-    mySet = mySet.concat(built.map(s => ({ name: s.best.hash, source: PARTNERS.find(p => p.id === s.best.src).name, price: s.best.p, url: s.best.url })));
-    renderSet(); toast('Сет сохранён', `Предметов: ${built.length}`);
+  else if (t.dataset.act === 'trade') goTrade(built.map(s => s.best.hash), 'set_builder');
+  else if (t.dataset.act === 'open') {
+    const next = built.map(s => ({ name: s.best.hash, source: PARTNERS.find(p => p.id === s.best.src).name, price: s.best.p, url: s.best.url }));
+    const same = next.map(i => i.name).join() === mySet.map(i => i.name).join();
+    if (!same && mySet.length && !confirm('В «Моём сете» уже есть скины. Заменить их этим сетом?')) return;
+    if (!same) { mySet = next; renderSet(); }
+    drawer(true);
   }
 });
 
@@ -509,7 +527,69 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 if (db) render();
 
-// ---------- Обмен скинов на LIS-SKINS ----------
-$('openSet').insertAdjacentHTML('beforebegin', '<a id="trade" class="chip-btn" href="https://lis-skins.com/trade/?rf=422724" target="_blank" rel="sponsored noopener" style="text-decoration:none;margin-left:auto;margin-right:8px;white-space:nowrap">⇄ Обмен<span class="trade-long"> скинов на LIS</span></a>');
-document.head.insertAdjacentHTML('beforeend', '<style>@media(max-width:700px){.trade-long{display:none}}</style>');
-$('trade').addEventListener('click', () => track('partner_click', { partner: 'lis-skins', from: 'trade' }));
+// ---------- Окно «Мой сет» и обмен на LIS-SKINS ----------
+function skinOf(hash) {
+  const base = hash.replace(/ \([^)]*\)$/, '').replace('StatTrak™ ', '');
+  return db && db.skins.find(s => s.name === base);
+}
+// LIS не позволяет выбрать скины по ссылке, поэтому копируем список названий
+function goTrade(names, from) {
+  window.open('https://lis-skins.com/trade/?rf=422724', '_blank', 'noopener');
+  copy(names.join('\n'));
+  track('partner_click', { partner: 'lis-skins', from: 'trade_' + from });
+}
+async function changeMine(index) {
+  const item = mySet[index], skin = skinOf(item.name);
+  if (!skin || !await loadSets()) return toast('Для этого скина замены нет');
+  const slot = SLOTS.find(sl => sl.test(skin));
+  const weaponName = skin.name.split(' | ')[0];
+  const pool = setData.filter(s => s.name !== skin.name && (slot ? slot.test(s) : s.name.startsWith(weaponName + ' |')));
+  const price = +item.price || 0;
+  // для каждого скина — состояние, самое близкое по цене; сначала тот же цвет
+  const options = pool.map(s => {
+    const best = Object.values(s.best).sort((a, b) => Math.abs(a.p - price) - Math.abs(b.p - price))[0];
+    return { ...s, best, similar: false };
+  }).sort((a, b) => (b.color === skin.color) - (a.color === skin.color) || Math.abs(a.best.p - price) - Math.abs(b.best.p - price));
+  swap = { mine: true, index, room: Infinity, now: price, options };
+  $('swapTitle').textContent = `${slot ? slot.name : weaponName}: замена`;
+  $('swapSearch').value = '';
+  renderSwap();
+  swapBack.classList.add('open');
+  $('swapList').scrollTop = 0;
+}
+$('items').addEventListener('click', e => {
+  const b = e.target.closest('[data-change]');
+  if (b) changeMine(+b.dataset.change);
+});
+$('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="cta-trade">⇄ Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
+$('tradeSet').addEventListener('click', () => goTrade(mySet.map(i => i.name), 'my_set'));
+document.head.insertAdjacentHTML('beforeend', `<style>
+  aside.drawer{top:50%;left:50%;right:auto;bottom:auto;width:min(1040px,96vw);max-width:none;height:auto;max-height:92vh;border:1px solid var(--border);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;transition:.22s ease;overflow:hidden}
+  aside.drawer.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}
+  aside.drawer .drawer-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-content:start;overflow-y:auto;min-height:120px}
+  aside.drawer .drawer-body .empty-state{grid-column:1/-1}
+  .set-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);min-width:0}
+  .set-card.done{opacity:.65}
+  .set-img{height:96px;display:flex;align-items:center;justify-content:center}
+  .set-img img{max-width:100%;max-height:96px;object-fit:contain}
+  .set-price{font-size:20px}
+  .set-x{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--text-muted);font-size:14px}
+  .set-card-actions{display:flex;gap:6px;margin-top:6px}
+  .set-card-actions .btn-buy{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .cta-trade{width:100%;padding:13px;border-radius:12px;border:2px solid #f59e0b;background:rgba(245,158,11,.12);color:#fbbf24;font-weight:700;font-size:15px}
+  .trade-hint{margin:6px 0;font-size:12px;color:var(--text-muted)}
+  .set-cta{display:flex;flex-direction:column;gap:10px;max-width:520px;margin:20px auto 4px}
+  .set-cta .cta-main{justify-content:center;font-size:17px;padding:15px}
+  aside.drawer .drawer-footer{padding-top:10px;padding-bottom:10px}
+  aside.drawer .drawer-footer .btn-set,aside.drawer .drawer-footer .cta-trade{padding:10px;font-size:14px}
+  aside.drawer .drawer-footer .btn-clear{padding:7px}
+  aside.drawer .trade-hint{margin:4px 0}
+  @media(max-width:700px){
+    aside.drawer .set-img,aside.drawer .set-img img{height:52px;max-height:52px}
+    aside.drawer .drawer-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .set-card{padding:8px}.set-img,.set-img img{height:64px;max-height:64px}
+    .set-card-actions{flex-direction:column}.set-card-actions .btn-buy{min-height:38px}
+    .trade-hint{display:none}
+  }
+</style>`);
+if (db) renderSet();
