@@ -672,7 +672,16 @@ setTimeout(() => document.body.classList.add('anim'), 400); // чтобы окн
 
 // ---------- Сет под мой инвентарь ----------
 const INVENTORY_API = 'https://setskins-inv.chasi2716.workers.dev/';
-let priceList = null, inventoryTotal = 0, inventoryNames = [];
+let priceList = null, inventoryTotal = 0, inventoryNames = [], inventoryColor = 'red';
+// цвет, на который приходится больше всего денег в инвентаре (только те, что есть в списке цветов)
+function autoColor(rows) {
+  const known = [...$('setColor').options].map(o => o.value), sum = {};
+  rows.forEach(i => {
+    const color = skinOf(i.name)?.color;
+    if (known.includes(color)) sum[color] = (sum[color] || 0) + i.p * i.n;
+  });
+  return Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0] || 'red';
+}
 const invBox = document.createElement('div');
 invBox.className = 'inv';
 invBox.innerHTML = `<h2>Сет под мой инвентарь</h2>
@@ -707,10 +716,11 @@ $('invForm').addEventListener('submit', async e => {
     out.innerHTML = `<div class="inv-total"><span>Инвентарь стоит примерно</span><b>${rub(inventoryTotal)}</b></div>
       <ul class="inv-list">${rows.slice(0, 6).map(i => `<li><span>${esc(i.name)}${i.n > 1 ? ` × ${i.n}` : ''}</span><strong>${rub(i.p * i.n)}</strong></li>`).join('')}</ul>
       <p class="inv-note">${rows.length > 6 ? `И ещё позиций: ${rows.length - 6}. ` : ''}${skipped ? `Без цены: ${skipped}. ` : ''}Оценка по ценам лотов на площадках, при продаже выйдет меньше из-за комиссий.</p>
-      <div class="inv-actions"><select id="invColor">${$('setColor').innerHTML}</select>
-        <button type="button" class="btn-set" data-inv="build">Собрать сет на ${rub(inventoryTotal)}</button>
-        <button type="button" class="cta-trade" data-inv="trade">⇄ Обменять на LIS</button></div>`;
-    $('invColor').value = $('setColor').value;
+      <div class="inv-actions">
+        <button type="button" class="btn-set" data-inv="build">Собрать мой сет на ${rub(inventoryTotal)}</button>
+        <button type="button" class="cta-trade" data-inv="trade">⇄ Обменять на LIS</button></div>
+      <div id="invColors"></div>`;
+    inventoryColor = autoColor(rows);
     track('inventory_loaded', { items: rows.length });
   } catch (err) {
     const msg = err instanceof TypeError ? 'Нет связи с сервером, попробуйте позже' : err.message;
@@ -719,14 +729,18 @@ $('invForm').addEventListener('submit', async e => {
 });
 
 $('invResult').addEventListener('click', async e => {
-  const b = e.target.closest('[data-inv]');
+  const chip = e.target.closest('[data-invcolor]');
+  const b = chip || e.target.closest('[data-inv]');
   if (!b) return;
+  if (chip) inventoryColor = chip.dataset.invcolor;
   if (b.dataset.inv === 'trade') return goTrade(inventoryNames, 'inventory');
   // чем меньше бюджет, тем меньше слотов, иначе сет не влезет
   const slots = inventoryTotal < 3000 ? BUDGET_SLOTS : inventoryTotal < 10000 ? WEAPON_SLOTS : ALL_SLOTS;
   builder.querySelectorAll('[data-slot]').forEach(c => { c.checked = slots.includes(c.dataset.slot); });
-  $('setColor').value = $('invColor').value; $('setBudget').value = Math.floor(inventoryTotal); $('setWear').value = '';
+  $('setColor').value = inventoryColor; $('setBudget').value = Math.floor(inventoryTotal); $('setWear').value = '';
   await buildSet(false);
+  $('invColors').innerHTML = `<p>Цвет подобран по вашим скинам. Другой:</p><div class="inv-chips">${[...$('setColor').options]
+    .map(o => `<button type="button" class="chip-btn${o.value === inventoryColor ? ' on' : ''}" data-invcolor="${o.value}">${esc(o.textContent)}</button>`).join('')}</div>`;
   $('setResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
@@ -745,7 +759,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .inv-list strong{white-space:nowrap}
   .inv-error{color:#fca5a5 !important}
   .inv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .inv-actions select{padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:15px}
+  .inv-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .inv-chips .on{border-color:#60a5fa;background:rgba(59,130,246,.3);color:#fff}
   .inv-actions .btn-set,.inv-actions .cta-trade{width:auto;padding:12px 18px;justify-content:center}
   @media(max-width:700px){.inv{padding:12px}#invForm{flex-direction:column}#invForm .btn-set{padding:12px;justify-content:center}
     .inv-actions>*{width:100% !important}}
