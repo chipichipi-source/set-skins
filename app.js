@@ -34,7 +34,21 @@ const $ = id => document.getElementById(id);
 $('total').closest('.drawer-footer').insertAdjacentHTML('afterbegin', '<div id="buyAll" style="display:flex;flex-direction:column"></div>');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rub = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
-const track = (event, data) => (window.dataLayer = window.dataLayer || []).push({ event, ...data }); // подключите свою аналитику
+// ---------- Яндекс Метрика ----------
+const METRIKA_ID = 116199361;
+if (location.hostname.endsWith('github.io')) {      // локальные запуски не считаем
+  window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+  window.ym.l = Date.now();
+  const tag = document.createElement('script');
+  tag.async = true; tag.src = `https://mc.yandex.ru/metrika/tag.js?id=${METRIKA_ID}`;
+  document.head.append(tag);
+  window.ym(METRIKA_ID, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, webvisor: true });
+}
+const track = (event, data) => {
+  (window.dataLayer = window.dataLayer || []).push({ event, ...data });
+  const goal = String(data?.from || '').startsWith('trade') ? 'trade_click' : event;
+  window.ym?.(METRIKA_ID, 'reachGoal', goal, data);
+};
 
 let db = { skins: [], sources: {} }, skin = null, detail = null, st = false, wear = 'FT', phase = '', mySet = [], request = 0;
 try { const saved = JSON.parse(localStorage.getItem('setskins') || '[]'); if (Array.isArray(saved)) mySet = saved; } catch (e) {}
@@ -276,6 +290,7 @@ const variantsOf = (skins, topOnly, extra) => skins.flatMap(s => Object.values(s
   .sort((a, b) => a.best.p - b.best.p);
 
 async function buildSet(shuffle) {
+  if (!shuffle) track('set_built', { color: $('setColor').value });
   if (!await loadSets()) return;
   const topOnly = $('setWear').value === 'top';
   const out = $('setResult'), color = $('setColor').value, budget = +$('setBudget').value || 0;
@@ -686,7 +701,7 @@ const invBox = document.createElement('div');
 invBox.className = 'inv';
 invBox.innerHTML = `<h2>Сет под мой инвентарь</h2>
   <p>Вставьте ссылку на профиль Steam: посчитаем скины и соберём сет на эту сумму. Пароль и API-ключ не нужны.</p>
-  <form id="invForm"><input id="invUrl" type="text" placeholder="https://steamcommunity.com/id/ваш_ник" autocomplete="off">
+  <form id="invForm"><input id="invUrl" class="ym-disable-keys" type="text" placeholder="https://steamcommunity.com/id/ваш_ник" autocomplete="off">
     <button type="submit" class="btn-set" id="invGo">Оценить</button></form>
   <div id="invResult" aria-live="polite"></div>`;
 presetBox.after(invBox);
