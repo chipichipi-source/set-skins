@@ -250,6 +250,69 @@ aside.drawer.open{transform:translate(-50%,-50%);opacity:1;visibility:visible}
   .trade-hint{display:none}
   .toast{left:16px;right:16px;max-width:none}
 }
+
+/* витрина: лёгкий отсвет выбранного цвета за скинами */
+.hero{padding:6px 0 30px}
+.wordmark{font-size:clamp(64px,12vw,148px)}
+.lead{margin:8px 0 24px}
+.plate{position:relative}
+#setResult{--set:var(--plate)}
+.showcase .plate{background:radial-gradient(62% 58% at 50% 52%,color-mix(in srgb,var(--set) 24%,var(--plate)),var(--plate))}
+.plate img{filter:drop-shadow(0 10px 14px rgba(0,0,0,.45))}
+.swap,.pin{position:absolute;top:8px;font-size:12px;color:var(--muted);padding:4px 10px;border-radius:999px}
+.swap{right:8px}.pin{left:8px;color:var(--text);background:var(--bg)}
+.swap:hover,.swap:focus-visible{background:var(--bg);color:var(--text)}
+@media(hover:hover){.swap{opacity:0;transition:opacity .15s}.item:hover .swap,.swap:focus-visible{opacity:1}}
+.item-name{padding-top:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.item-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.item-foot .item-price{margin:0}
+.showcase .item-name,.showcase .item-meta,.showcase .item-foot{padding-left:12px;padding-right:12px}
+.showcase .item-name{font-size:16px}.showcase .item-price{font-size:22px;font-weight:500}
+.rest .item-name{font-size:13px}
+
+/* цены */
+.filter-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;max-width:980px;margin:0 auto}
+.find .field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.find .input{height:50px;font-size:16px;border-radius:999px;padding:0 22px}
+.find .suggest{top:56px}
+.filters{display:contents}
+.filters summary{grid-column:2;grid-row:1;height:50px;line-height:48px;padding:0 22px;border:1px solid var(--line);border-radius:999px;cursor:pointer;list-style:none;color:var(--muted)}
+.filters summary::-webkit-details-marker{display:none}
+.filters[open] summary{color:var(--text);border-color:var(--muted)}
+.filters .filter-grid{grid-column:1/-1;grid-template-columns:1.6fr 1fr 1fr auto}
+.filters:not([open]) .filter-grid{display:none}
+.chips-row{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;margin:0;scrollbar-width:none}
+.chips-row .chips-list{flex-wrap:nowrap}.chip-btn{white-space:nowrap}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px;align-items:start;width:100%;max-width:980px;margin:14px auto 0}
+.skin-col{display:flex;flex-direction:column;gap:14px}
+#bar .plate{max-width:none;aspect-ratio:4/3}
+#tabs,#offers,.skin-col>.tabs{max-width:none;justify-content:center}
+.partner-card{grid-template-columns:minmax(0,1fr) 48px 110px 118px;gap:10px;padding:13px 0}
+.podium .partner-card:first-child{border-top:1px solid var(--line)}
+.rest-title{margin-top:22px}
+
+/* «Мой сет»: низ окна компактный */
+.drawer-footer{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.drawer-footer .total-row{order:-1;width:100%}
+#buyAll{width:100%}
+.drawer-footer .text-btn{font-size:13px}
+.set-actions{gap:16px}
+.set-actions .btn-clear{flex:none;border:0;padding:4px 0;color:var(--muted)}
+.drawer-footer .trade-hint{order:5;width:100%;margin:0}
+
+@media(max-width:1000px){.filters .filter-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){
+  .split{grid-template-columns:minmax(0,1fr);gap:20px}
+  #bar .plate{aspect-ratio:2/1}
+  .partner-card{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:700px){
+  .filters .filter-grid{grid-template-columns:minmax(0,1fr)}
+  .showcase .item-price{font-size:20px}
+  .rest .item-foot{flex-wrap:wrap}
+  .drawer-footer .trade-hint{display:none}
+}
+.rest .item-name,.rest .item-meta,.rest .item-foot{padding-left:8px;padding-right:8px}
 </style>
 </head>
 <body>
@@ -265,9 +328,9 @@ aside.drawer.open{transform:translate(-50%,-50%);opacity:1;visibility:visible}
 
 <main><div class="container">
   <section class="filter-card" aria-label="Фильтры">
-    <div class="filter-grid">
-      <div><label class="field-label" for="q">Название скина</label>
-        <div class="search-wrap"><input id="q" class="input" autocomplete="off" placeholder="AWP Asiimov, калаш, бабочка…"><div id="suggest" class="suggest"></div></div></div>
+    <div class="find"><div><label class="field-label" for="q">Название скина</label>
+        <div class="search-wrap"><input id="q" class="input" autocomplete="off" placeholder="AWP Asiimov, калаш, бабочка…"><div id="suggest" class="suggest"></div></div></div></div>
+    <details class="filters"><summary>Фильтры</summary><div class="filter-grid">
       <div class="price-pair">
         <div><label class="field-label" for="min">Цена от (₽)</label><input id="min" type="number" min="0" class="input"></div>
         <div><label class="field-label" for="max">Цена до (₽)</label><input id="max" type="number" min="0" class="input" placeholder="Любая"></div>
@@ -276,8 +339,8 @@ aside.drawer.open{transform:translate(-50%,-50%);opacity:1;visibility:visible}
         <option value="">Все</option><option value="rifle">Винтовки</option><option value="sniper">Снайперские</option><option value="pistol">Пистолеты</option><option value="smg">ПП</option><option value="heavy">Тяжёлое</option><option value="knife">Ножи</option><option value="gloves">Перчатки</option></select></div>
       <div id="colorBox"><label class="field-label" for="color">Цвет сета</label><select id="color" class="select">
         <option value="">Все цвета</option><option value="purple">Фиолетовый</option><option value="green">Зелёный</option><option value="white">Белый</option><option value="blue">Синий</option><option value="red">Красный</option><option value="orange">Оранжевый</option><option value="yellow">Жёлтый</option><option value="black">Чёрный</option><option value="gray">Серый</option></select></div>
-      <div class="stattrak-wrap"><button id="st" type="button" class="btn-stattrak" aria-pressed="false"><span class="st-dot"></span>StatTrak™</button></div>
-    </div>
+      <div class="stattrak-wrap"><button id="st" type="button" class="btn-stattrak" aria-pressed="false">StatTrak™</button></div>
+    </div></details>
     <div class="chips-row"><span id="chipsLabel" class="chips-label">Популярные:</span><div id="chips" class="chips-list"></div></div>
   </section>
   <div id="bar" class="active-skin-bar"></div>

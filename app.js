@@ -165,7 +165,7 @@ function renderSet() {
       <button type="button" class="set-x" data-remove="${n}" aria-label="Удалить">✕</button>
       <div class="set-img">${skin && skin.img ? `<img src="${esc(skin.img)}" alt="" loading="lazy">` : ''}</div>
       <div class="set-item-name" title="${esc(i.name)}">${esc(skin ? skin.name : i.name)}</div>
-      <div class="set-item-meta">${esc(wearName)}, ${esc(i.source)}${i.opened ? ', открыт' : ''}</div>
+      <div class="set-item-meta">${esc([wearName, i.source].filter(Boolean).join(', '))}${i.opened ? ', открыт' : ''}</div>
       <strong class="set-price">${rub(+i.price || 0)}</strong>
       <div class="set-card-actions">${goLink(i, n, 'Купить', 'btn-buy')}<button type="button" class="chip-btn" data-change="${n}">Заменить</button></div></article>`;
   }).join('') : '<div class="empty-state">Пока пусто. Соберите сет по цвету или нажмите <strong>+</strong> на карточке с ценой.</div>';
@@ -390,13 +390,15 @@ function renderBuilt() {
   const card = i => {
     const x = picks[i], s = x.item, partner = PARTNERS.find(p => p.id === s.best.src);
     return `<article class="item">
-      <div class="plate"><img src="${esc(s.img)}" alt="" loading="lazy"></div>
-      <div class="item-head"><span class="item-name" title="${esc(s.name)}">${esc(s.name)}</span><span class="item-price">${rub(s.best.p)}</span></div>
+      <div class="plate"><img src="${esc(s.img)}" alt="" loading="lazy">
+        <button type="button" class="swap" data-swap="${i}">Заменить</button>
+        ${x.pinned ? `<button type="button" class="pin" data-unpin="${i}" title="Открепить">Закреплён ✕</button>` : ''}</div>
+      <div class="item-name" title="${esc(s.name)}">${esc(s.name)}</div>
       <div class="item-meta">${esc(WEARS[s.best.wear])}, ${partner.name}${s.similar ? ', похожий оттенок' : ''}</div>
-      <div class="item-actions"><a class="buy" href="${esc(buyUrl(partner, s.best.url))}" target="_blank" rel="sponsored noopener" data-pick="${i}">Купить</a>
-        <button type="button" class="text-btn" data-swap="${i}">Заменить</button>
-        ${x.pinned ? `<button type="button" class="text-btn" data-unpin="${i}" title="Открепить">Закреплён ✕</button>` : ''}</div></article>`;
+      <div class="item-foot"><span class="item-price">${rub(s.best.p)}</span>
+        <a class="buy" href="${esc(buyUrl(partner, s.best.url))}" target="_blank" rel="sponsored noopener" data-pick="${i}">Купить</a></div></article>`;
   };
+  out.style.setProperty('--set', DOTS[view.color]);
   out.innerHTML = `<div class="showcase">${front.map(card).join('')}</div>
     <div class="rest">${picks.map((x, i) => i).filter(i => !front.includes(i)).map(card).join('')}</div>
     ${notes ? `<p class="hint">${notes}</p>` : ''}
@@ -505,6 +507,14 @@ const comparePane = document.createElement('div');
 comparePane.className = 'compare';
 [...page.children].filter(el => el !== builder).forEach(el => comparePane.appendChild(el));
 page.appendChild(comparePane);
+const split = document.createElement('div');
+split.className = 'split';
+const skinCol = document.createElement('div'), offerCol = document.createElement('div');
+skinCol.className = 'skin-col';
+skinCol.append($('bar'), $('tabs'), phaseBox);
+offerCol.append($('offers'));
+split.append(skinCol, offerCol);
+comparePane.append(split);
 const invPane = document.createElement('div');
 invPane.className = 'inv-pane';
 page.appendChild(invPane);
@@ -561,7 +571,7 @@ $('items').addEventListener('click', e => {
   const b = e.target.closest('[data-change]');
   if (b) changeMine(+b.dataset.change);
 });
-$('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="btn-line">Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
+$('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="text-btn">Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
 $('tradeSet').addEventListener('click', () => goTrade(mySet.map(i => i.name), 'my_set'));
 if (db) renderSet();
 
