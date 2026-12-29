@@ -470,7 +470,7 @@ swapBack.addEventListener('click', e => {
 builder.querySelector('.dots').addEventListener('click', e => {
   const d = e.target.closest('[data-dot]');
   if (!d) return;
-  $('setColor').value = d.dataset.dot; syncDots(); buildSet(false);
+  $('setColor').value = d.dataset.dot; syncDots(); if (view) buildSet(false);
 });
 syncDots();
 $('setGo').addEventListener('click', () => buildSet(false));
@@ -607,7 +607,6 @@ presetBox.addEventListener('click', async e => {
 async function presetArt(tries = 0) {
   if (!db.skins.length) return tries < 200 ? setTimeout(presetArt, 150, tries + 1) : undefined;   // ждём каталог
   if (!await loadSets()) return;
-  if (!view) buildSet(false, true);   // сразу показываем пример сета
   PRESETS.forEach((p, i) => {
     const art = presetBox.querySelector(`[data-preset="${i}"] .preset-art`);
     const used = [];
