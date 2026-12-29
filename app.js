@@ -31,7 +31,7 @@ function buyUrl(partner, itemUrl) {
   } catch (e) { return partner.url; }
 }
 const $ = id => document.getElementById(id);
-$('total').closest('.drawer-footer').insertAdjacentHTML('afterbegin', '<div id="buyAll" style="display:flex;flex-direction:column"></div>');
+$('total').closest('.drawer-footer').insertAdjacentHTML('afterbegin', '<div id="buyAll"></div>');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rub = v => Math.round(v).toLocaleString('ru-RU') + ' ₽';
 // ---------- Яндекс Метрика ----------
@@ -130,10 +130,9 @@ function render() {
     .map(p => ({ p, o: item.offers[p.id] }))
     .filter(x => !x.o || (x.o.p >= min && x.o.p <= max))
     .sort((a, b) => (a.o ? a.o.p : Infinity) - (b.o ? b.o.p : Infinity));
-  const priced = PARTNERS.filter(p => p.enabled !== false && item.offers[p.id] && !item.offers[p.id].outlier).length;
-
-  $('bar').innerHTML = `<div class="active-skin-title"><span>${esc(item.hash)}</span><span class="meta-pill">цен: ${priced}</span></div>
-    <div class="sort-hint">${item.median ? 'Медиана рынка: <strong>' + rub(item.median) + '</strong>' : 'Медиана появится при ценах с 3 площадок'}${phases.length && !phase ? ' • показана самая дешёвая фаза' : ''}</div>`;
+  
+  $('bar').innerHTML = `${skin.img ? `<div class="plate"><img src="${esc(skin.img)}" alt=""></div>` : ''}<div class="skin-title">${esc(item.hash)}</div>
+    <div class="sort-hint">${item.median ? 'Медиана рынка: <strong>' + rub(item.median) + '</strong>' : 'Медиана появится при ценах с 3 площадок'}${phases.length && !phase ? '. Показана самая дешёвая фаза' : ''}</div>`;
 
   // Партнёры с нормальной ценой — крупно сверху (до трёх), остальные обычными карточками ниже.
   const top = list.filter(x => x.p.badge && !(x.o && x.o.outlier)).slice(0, 3);
@@ -152,7 +151,7 @@ function render() {
   };
   const rest = list.filter(x => !top.includes(x));
   $('offers').innerHTML = (top.length ? `<div class="podium">${top.map((x, i) => card(x, i + 1)).join('')}</div>` : '')
-    + (rest.length ? `<div class="rest-title">Другие площадки для сравнения</div><div class="partners-grid">${rest.map(x => card(x)).join('')}</div>` : '');
+    + (rest.length ? `<h2 class="rest-title">Другие площадки для сравнения</h2><div class="partners-grid">${rest.map(x => card(x)).join('')}</div>` : '');
   $('offers').querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
 }
 
@@ -166,7 +165,7 @@ function renderSet() {
       <button type="button" class="set-x" data-remove="${n}" aria-label="Удалить">✕</button>
       <div class="set-img">${skin && skin.img ? `<img src="${esc(skin.img)}" alt="" loading="lazy">` : ''}</div>
       <div class="set-item-name" title="${esc(i.name)}">${esc(skin ? skin.name : i.name)}</div>
-      <div class="set-item-meta">${esc(wearName)} • ${esc(i.source)}${i.opened ? ' • открыт ✓' : ''}</div>
+      <div class="set-item-meta">${esc(wearName)}, ${esc(i.source)}${i.opened ? ', открыт' : ''}</div>
       <strong class="set-price">${rub(+i.price || 0)}</strong>
       <div class="set-card-actions">${goLink(i, n, 'Купить', 'btn-buy')}<button type="button" class="chip-btn" data-change="${n}">Заменить</button></div></article>`;
   }).join('') : '<div class="empty-state">Пока пусто. Соберите сет по цвету или нажмите <strong>+</strong> на карточке с ценой.</div>';
@@ -178,7 +177,7 @@ function renderSet() {
 }
 function goLink(item, n, text, cls) {
   const partner = PARTNERS.find(p => p.name === item.source) || PARTNERS[0];
-  return `<a class="${cls}" style="text-decoration:none;justify-content:center" href="${esc(buyUrl(partner, item.url))}" target="_blank" rel="sponsored noopener" data-go="${n}">${text}</a>`;
+  return `<a class="${cls}" href="${esc(buyUrl(partner, item.url))}" target="_blank" rel="sponsored noopener" data-go="${n}">${text}</a>`;
 }
 $('drawer').addEventListener('click', e => {
   if (e.target.closest('[data-restart]')) { mySet.forEach(i => { delete i.opened; }); return renderSet(); }
@@ -262,16 +261,24 @@ const SLOTS = [
   weapon('P250', 1), weapon('SSG 08', 1)
 ];
 const builder = document.createElement('section');
-builder.className = 'filter-card';
-builder.innerHTML = `<h2 style="font-size:20px;margin-bottom:12px">Собрать сет по цвету</h2>
-  <div class="filter-grid">
-    <div><label class="field-label" for="setColor">Цвет</label><select id="setColor" class="select">${Object.entries(COLOR_NAMES).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
-    <div><label class="field-label" for="setBudget">Бюджет (₽)</label><input id="setBudget" type="number" min="0" step="1000" value="20000" class="input"></div>
-    <div><label class="field-label" for="setWear">Состояние</label><select id="setWear" class="select"><option value="">Любое</option><option value="top">Только FN и MW</option></select></div>
-    <div class="stattrak-wrap"><button id="setGo" type="button" class="btn-set">Собрать</button></div>
+builder.className = 'builder';
+const DOTS = { red: '#d9363e', purple: '#8b4ddb', blue: '#2f6fe0', green: '#2f9e5b', yellow: '#e8c22e', orange: '#e8741f', white: '#ece9e4', black: '#050505', gray: '#7d7a76' };
+builder.innerHTML = `<div class="hero">
+    <h1 class="wordmark">setskins</h1>
+    <p class="lead">Сет скинов CS2 по цвету и бюджету</p>
+    <div class="controls">
+      <div class="dots">${Object.entries(COLOR_NAMES).map(([v, n]) => `<button type="button" class="dot" style="--c:${DOTS[v]}" data-dot="${v}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}</div>
+      <label class="budget"><input id="setBudget" type="number" min="0" step="1000" value="30000" aria-label="Бюджет в рублях"><span>₽</span></label>
+      <button id="setGo" type="button" class="btn-set">Собрать сет</button>
+    </div>
+    <select id="setColor" hidden>${Object.entries(COLOR_NAMES).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+    <details class="tune"><summary>Настроить оружие и состояние</summary>
+      <label class="wear">Состояние <select id="setWear" class="select"><option value="">Любое</option><option value="top">Только FN и MW</option></select></label>
+      <div class="slots">${SLOTS.map(s => `<label class="chip-btn"><input type="checkbox" data-slot="${s.id}" checked> ${s.name}</label>`).join('')}<button type="button" id="setAll" class="text-btn">Снять или отметить все</button></div>
+    </details>
   </div>
-  <div class="chips-list" style="margin-top:12px">${SLOTS.map(s => `<label class="chip-btn"><input type="checkbox" data-slot="${s.id}" checked> ${s.name}</label>`).join('')}<button type="button" id="setAll" class="chip-btn">Снять / отметить все</button></div>
-  <div id="setResult" style="margin-top:14px"></div>`;
+  <div id="setResult"></div>`;
+const syncDots = () => builder.querySelectorAll('[data-dot]').forEach(d => d.setAttribute('aria-pressed', d.dataset.dot === $('setColor').value));
 document.querySelector('main .container').prepend(builder);
 let built = [], setData = null;
 async function loadSets() {
@@ -289,8 +296,9 @@ const fitsWear = (o, topOnly) => !topOnly || ['FN', 'MW', '-'].includes(o.wear);
 const variantsOf = (skins, topOnly, extra) => skins.flatMap(s => Object.values(s.best).filter(o => fitsWear(o, topOnly)).map(o => ({ ...s, best: o, ...extra })))
   .sort((a, b) => a.best.p - b.best.p);
 
-async function buildSet(shuffle) {
-  if (!shuffle) track('set_built', { color: $('setColor').value });
+async function buildSet(shuffle, auto) {   // auto: первый показ, в статистику не идёт
+  syncDots();
+  if (!shuffle && !auto) track('set_built', { color: $('setColor').value });
   if (!await loadSets()) return;
   const topOnly = $('setWear').value === 'top';
   const out = $('setResult'), color = $('setColor').value, budget = +$('setBudget').value || 0;
@@ -377,43 +385,31 @@ function renderBuilt() {
   built = picks.map(x => x.item);
   if (!built.length) { out.innerHTML = `<div class="empty-state">Ничего не подобралось. ${notes} Увеличьте бюджет или смените цвет.</div>`; return; }
   const total = built.reduce((sum, s) => sum + s.best.p, 0);
-  out.innerHTML = `<div class="active-skin-bar" style="margin-bottom:12px"><div class="active-skin-title">Итого: ${rub(total)} <span class="meta-pill">из ${rub(budget)}</span>${total > budget ? `<span class="diff-badge diff-pricier">сверх бюджета на ${rub(total - budget)}</span>` : ''}</div>
-      <div class="set-actions"><button type="button" class="chip-btn" data-act="shuffle">Другой вариант</button></div></div>
-    <div class="partners-grid">${picks.map((x, i) => {
-      const s = x.item, partner = PARTNERS.find(p => p.id === s.best.src);
-      return `<article class="partner-card">
-        <div class="card-top"><span class="partner-name" title="${esc(s.name)}">${esc(s.name)}</span>${x.pinned ? `<button type="button" class="top-badge" data-unpin="${i}" title="Открепить">закреплён ✕</button>` : ''}</div>
-        <div class="skin-preview"><img src="${esc(s.img)}" alt="" loading="lazy" width="120" height="90" style="object-fit:contain"></div>
-        <div class="card-price-block"><span class="card-skin-label">${esc(WEARS[s.best.wear])} • ${partner.name}${s.similar ? ' • похожий оттенок' : ''}</span><span class="card-price">${rub(s.best.p)}</span></div>
-        <div class="card-actions"><a class="btn-buy" href="${esc(buyUrl(partner, s.best.url))}" target="_blank" rel="sponsored noopener" data-pick="${i}">Купить</a>
-          <button type="button" class="chip-btn" data-swap="${i}">Заменить</button></div></article>`;
-    }).join('')}</div>${notes ? `<p class="sort-hint" style="margin-top:10px">${notes}</p>` : ''}
-    <div class="set-cta"><button type="button" class="btn-set cta-main" data-act="open">Оформить этот сет →</button>
-      <button type="button" class="cta-trade" data-act="trade">⇄ Есть свои скины? Обменять их на LIS</button></div>`;
+  // витрина: нож, AWP, перчатки; если кого-то нет, место занимают следующие по важности
+  const front = ['knife', 'AWP', 'gloves', 'AK-47', 'M4A4', 'M4A1-S'].map(id => picks.findIndex(x => x.slot.id === id)).filter(i => i >= 0).slice(0, 3);
+  const card = i => {
+    const x = picks[i], s = x.item, partner = PARTNERS.find(p => p.id === s.best.src);
+    return `<article class="item">
+      <div class="plate"><img src="${esc(s.img)}" alt="" loading="lazy"></div>
+      <div class="item-head"><span class="item-name" title="${esc(s.name)}">${esc(s.name)}</span><span class="item-price">${rub(s.best.p)}</span></div>
+      <div class="item-meta">${esc(WEARS[s.best.wear])}, ${partner.name}${s.similar ? ', похожий оттенок' : ''}</div>
+      <div class="item-actions"><a class="buy" href="${esc(buyUrl(partner, s.best.url))}" target="_blank" rel="sponsored noopener" data-pick="${i}">Купить</a>
+        <button type="button" class="text-btn" data-swap="${i}">Заменить</button>
+        ${x.pinned ? `<button type="button" class="text-btn" data-unpin="${i}" title="Открепить">Закреплён ✕</button>` : ''}</div></article>`;
+  };
+  out.innerHTML = `<div class="showcase">${front.map(card).join('')}</div>
+    <div class="rest">${picks.map((x, i) => i).filter(i => !front.includes(i)).map(card).join('')}</div>
+    ${notes ? `<p class="hint">${notes}</p>` : ''}
+    <div class="summary">
+      <div><span class="muted">Предметов: ${built.length}, бюджет ${rub(budget)}</span>
+        <strong>${rub(total)}</strong>${total > budget ? `<span class="over">Сверх бюджета на ${rub(total - budget)}</span>` : ''}</div>
+      <div class="summary-actions"><button type="button" class="btn-line" data-act="shuffle">Другой вариант</button>
+        <button type="button" class="btn-set" data-act="open">Оформить сет</button>
+        <button type="button" class="text-btn" data-act="trade">Обменять свои скины на LIS</button></div></div>`;
+  out.querySelectorAll('.plate img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
 }
 
 // ---------- Замена одного предмета ----------
-document.head.insertAdjacentHTML('beforeend', `<style>
-  #setResult .partner-card{min-width:0}
-  #setResult .card-top .partner-name{min-width:0}
-  #setResult .card-actions .chip-btn{flex-shrink:0}
-  @media (max-width:559px){
-    #setResult .partner-card{display:flex}
-    #setResult .skin-preview{display:flex}
-    #setResult .card-actions .btn-buy{flex:1}
-  }
-  .swap-back{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:12px}
-  .swap-back.open{display:flex}
-  .swap-box{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;background:var(--bg-panel);border:1px solid var(--border);border-radius:18px;padding:14px;gap:10px}
-  #swapSearch{flex-shrink:0}
-  .swap-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .swap-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:80px}
-  .swap-row{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:10px;padding:8px;border-radius:12px;background:var(--bg-card);border:1px solid var(--border);text-align:left;font-size:13px}
-  .swap-row:hover{border-color:var(--accent-light)}
-  .swap-row img{width:88px;height:56px;object-fit:contain}
-  .swap-row small{display:block;color:var(--text-muted)}
-  .swap-price{text-align:right;font-weight:800}
-</style>`);
 const swapBack = document.createElement('div');
 swapBack.className = 'swap-back';
 swapBack.innerHTML = `<div class="swap-box" role="dialog" aria-modal="true" aria-label="Замена скина">
@@ -469,11 +465,18 @@ swapBack.addEventListener('click', e => {
   closeSwap(); renderBuilt();
 });
 
+builder.querySelector('.dots').addEventListener('click', e => {
+  const d = e.target.closest('[data-dot]');
+  if (!d) return;
+  $('setColor').value = d.dataset.dot; syncDots(); buildSet(false);
+});
+syncDots();
 $('setGo').addEventListener('click', () => buildSet(false));
 $('setAll').addEventListener('click', () => {
   const boxes = [...builder.querySelectorAll('[data-slot]')], on = !boxes.every(b => b.checked);
   boxes.forEach(b => { b.checked = on; });
 });
+$('setBudget').addEventListener('keydown', e => { if (e.key === 'Enter') buildSet(false); });
 $('setResult').addEventListener('click', e => {
   const t = e.target.closest('[data-pick],[data-act],[data-swap],[data-unpin]');
   if (!t) return;
@@ -497,49 +500,31 @@ $('setResult').addEventListener('click', e => {
 });
 
 // ---------- Два раздела: сравнение цен и сборка сета ----------
-document.head.insertAdjacentHTML('beforeend', `<style>
-  [hidden]{display:none!important}
-  .sections{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;background:var(--bg-panel);border:1px solid var(--border);border-radius:14px}
-  .sections button{padding:12px 8px;border:0;border-radius:10px;background:none;color:var(--text-muted);font-size:15px;font-weight:700}
-  .sections button[aria-selected="true"]{background:var(--accent);color:#fff}
-</style>`);
 const page = document.querySelector('main .container');
 const comparePane = document.createElement('div');
-comparePane.className = 'stack';
+comparePane.className = 'compare';
 [...page.children].filter(el => el !== builder).forEach(el => comparePane.appendChild(el));
 page.appendChild(comparePane);
-const sections = document.createElement('div');
-sections.className = 'sections';
-sections.setAttribute('role', 'tablist');
-sections.innerHTML = '<button type="button" role="tab" data-section="builder">Сборка сета</button><button type="button" role="tab" data-section="compare">Сравнение цен</button>';
-page.prepend(sections);
+const invPane = document.createElement('div');
+invPane.className = 'inv-pane';
+page.appendChild(invPane);
+const panes = { builder, compare: comparePane, inventory: invPane };
+const nav = $('nav');
 function showSection(name) {
-  builder.hidden = name !== 'builder';
-  comparePane.hidden = name === 'builder';
-  sections.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.section === name));
+  if (!panes[name]) name = 'builder';
+  Object.entries(panes).forEach(([key, el]) => { el.hidden = key !== name; });
+  nav.querySelectorAll('[data-section]').forEach(b => b.setAttribute('aria-current', b.dataset.section === name ? 'page' : 'false'));
 }
-sections.addEventListener('click', e => {
+nav.addEventListener('click', e => {
   const b = e.target.closest('[data-section]');
   if (!b) return;
   showSection(b.dataset.section);
-  history.replaceState(null, '', b.dataset.section === 'compare' ? '#compare' : location.pathname);
+  history.replaceState(null, '', b.dataset.section === 'builder' ? location.pathname : '#' + b.dataset.section);
+  scrollTo(0, 0);
 });
-showSection(location.hash === '#compare' ? 'compare' : 'builder');
+showSection(location.hash.slice(1));
 
 // ---------- Подиум партнёров ----------
-document.head.insertAdjacentHTML('beforeend', `<style>
-  .podium{display:flex;gap:16px;justify-content:center;align-items:flex-end;margin:14px 0 26px}
-  .podium .top-card{flex:1;max-width:340px;position:relative;border:2px solid var(--pod,#f59e0b);box-shadow:0 0 24px rgba(245,158,11,.22)}
-  .podium .top-1{order:2;max-width:400px;padding-top:26px;padding-bottom:26px;box-shadow:0 0 38px rgba(245,158,11,.45)}
-  .podium .top-2{order:1}.podium .top-3{order:3}
-  .podium .card-price{font-size:1.7rem}.podium .top-1 .card-price{font-size:2.2rem}
-  .podium .btn-buy{font-size:1.05rem;min-height:48px;display:flex;align-items:center;justify-content:center}
-  .top-tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#f59e0b;color:#111;font-weight:700;font-size:.75rem;padding:3px 12px;border-radius:999px}
-  .rest-title{margin:0 0 10px;opacity:.65;font-size:.9rem}
-  @media(max-width:700px){.podium{flex-direction:column;align-items:stretch;gap:14px}
-    .podium .top-card,.podium .top-1{order:0;max-width:none;padding-top:16px;padding-bottom:14px}
-    .podium .card-price,.podium .top-1 .card-price{font-size:1.35rem}}
-</style>`);
 if (db) render();
 
 // ---------- Окно «Мой сет» и обмен на LIS-SKINS ----------
@@ -576,38 +561,8 @@ $('items').addEventListener('click', e => {
   const b = e.target.closest('[data-change]');
   if (b) changeMine(+b.dataset.change);
 });
-$('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="cta-trade">⇄ Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
+$('buyAll').insertAdjacentHTML('afterend', '<button type="button" id="tradeSet" class="btn-line">Обменять свои скины на этот сет (LIS)</button><p class="trade-hint">Список названий скопируется. На LIS войдите через Steam и выберите эти скины, цены там свои.</p>');
 $('tradeSet').addEventListener('click', () => goTrade(mySet.map(i => i.name), 'my_set'));
-document.head.insertAdjacentHTML('beforeend', `<style>
-  aside.drawer{top:50%;left:50%;right:auto;bottom:auto;width:min(1040px,96vw);max-width:none;height:auto;max-height:92vh;border:1px solid var(--border);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;transition:none;overflow:hidden}
-  body.anim aside.drawer{transition:.22s ease}
-  aside.drawer.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}
-  aside.drawer .drawer-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-content:start;overflow-y:auto;min-height:120px}
-  aside.drawer .drawer-body .empty-state{grid-column:1/-1}
-  .set-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);min-width:0}
-  .set-card.done{opacity:.65}
-  .set-img{height:96px;display:flex;align-items:center;justify-content:center}
-  .set-img img{max-width:100%;max-height:96px;object-fit:contain}
-  .set-price{font-size:20px}
-  .set-x{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--text-muted);font-size:14px}
-  .set-card-actions{display:flex;gap:6px;margin-top:6px}
-  .set-card-actions .btn-buy{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none}
-  .cta-trade{width:100%;padding:13px;border-radius:12px;border:2px solid #f59e0b;background:rgba(245,158,11,.12);color:#fbbf24;font-weight:700;font-size:15px}
-  .trade-hint{margin:6px 0;font-size:12px;color:var(--text-muted)}
-  .set-cta{display:flex;flex-direction:column;gap:10px;max-width:520px;margin:20px auto 4px}
-  .set-cta .cta-main{justify-content:center;font-size:17px;padding:15px}
-  aside.drawer .drawer-footer{padding-top:10px;padding-bottom:10px}
-  aside.drawer .drawer-footer .btn-set,aside.drawer .drawer-footer .cta-trade{padding:10px;font-size:14px}
-  aside.drawer .drawer-footer .btn-clear{padding:7px}
-  aside.drawer .trade-hint{margin:4px 0}
-  @media(max-width:700px){
-    aside.drawer .set-img,aside.drawer .set-img img{height:52px;max-height:52px}
-    aside.drawer .drawer-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .set-card{padding:8px}.set-img,.set-img img{height:64px;max-height:64px}
-    .set-card-actions{flex-direction:column}.set-card-actions .btn-buy{min-height:38px}
-    .trade-hint{display:none}
-  }
-</style>`);
 if (db) renderSet();
 
 // ---------- Готовые сеты в один клик ----------
@@ -615,20 +570,19 @@ const BUDGET_SLOTS = ['Glock-18', 'MP9', 'MAC-10', 'P250', 'SSG 08', 'FAMAS', 'G
 const WEAPON_SLOTS = SLOTS.map(s => s.id).filter(id => id !== 'knife' && id !== 'gloves');
 const ALL_SLOTS = SLOTS.map(s => s.id);
 const PRESETS = [
-  { title: 'Красный старт', color: 'red', budget: 1000, slots: BUDGET_SLOTS, hex: '#ef4444' },
-  { title: 'Красный боевой', color: 'red', budget: 5000, slots: WEAPON_SLOTS, hex: '#f43f5e' },
-  { title: 'Синий лёд', color: 'blue', budget: 15000, slots: ALL_SLOTS, hex: '#3b82f6' },
-  { title: 'Фиолетовая ночь', color: 'purple', budget: 30000, slots: ALL_SLOTS, hex: '#a855f7' },
-  { title: 'Изумруд', color: 'green', budget: 60000, slots: ALL_SLOTS, hex: '#22c55e' },
-  { title: 'Чёрный премиум', color: 'black', budget: 150000, slots: ALL_SLOTS, hex: '#e5c07b' }
+  { title: 'Красный старт', color: 'red', budget: 1000, slots: BUDGET_SLOTS },
+  { title: 'Красный боевой', color: 'red', budget: 5000, slots: WEAPON_SLOTS },
+  { title: 'Синий лёд', color: 'blue', budget: 15000, slots: ALL_SLOTS },
+  { title: 'Фиолетовая ночь', color: 'purple', budget: 30000, slots: ALL_SLOTS },
+  { title: 'Изумруд', color: 'green', budget: 60000, slots: ALL_SLOTS },
+  { title: 'Чёрный премиум', color: 'black', budget: 150000, slots: ALL_SLOTS }
 ];
 const presetBox = document.createElement('div');
 presetBox.className = 'presets-wrap';
-presetBox.innerHTML = `<h2>Готовые сеты</h2><p>Нажмите на любой, цены подставятся сами</p><div class="presets">${PRESETS.map((p, i) => `<button type="button" class="preset" data-preset="${i}" style="--c:${p.hex}">
-  <span class="preset-art"></span><span class="preset-title">${p.title}</span>
-  <span class="preset-meta"><b>до ${rub(p.budget)}</b><i>${p.slots.length} предметов</i></span></button>`).join('')}</div>`;
-builder.prepend(presetBox);
-builder.querySelector('h2:not(.presets-wrap h2)').textContent = 'Или соберите свой';
+presetBox.innerHTML = `<h2>Готовые сеты</h2><div class="presets">${PRESETS.map((p, i) => `<button type="button" class="preset" data-preset="${i}" style="--c:${DOTS[p.color]}">
+  <span class="preset-art"></span><span class="preset-title"><span class="color-dot"></span>${p.title}</span>
+  <span class="preset-meta">до ${rub(p.budget)}, предметов: ${p.slots.length}</span></button>`).join('')}</div>`;
+builder.append(presetBox);
 presetBox.addEventListener('click', async e => {
   const b = e.target.closest('[data-preset]');
   if (!b || !db) return;
@@ -640,9 +594,10 @@ presetBox.addEventListener('click', async e => {
   $('setResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 // картинки на карточках: три самых заметных скина этого цвета, которые влезают в бюджет
-async function presetArt() {
-  if (!db) return setTimeout(presetArt, 150);
+async function presetArt(tries = 0) {
+  if (!db.skins.length) return tries < 200 ? setTimeout(presetArt, 150, tries + 1) : undefined;   // ждём каталог
   if (!await loadSets()) return;
+  if (!view) buildSet(false, true);   // сразу показываем пример сета
   PRESETS.forEach((p, i) => {
     const art = presetBox.querySelector(`[data-preset="${i}"] .preset-art`);
     const used = [];
@@ -657,31 +612,8 @@ async function presetArt() {
     art.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
   });
 }
-document.head.insertAdjacentHTML('beforeend', `<style>
-  .presets-wrap{margin-bottom:26px}
-  .presets-wrap h2{font-size:22px;margin-bottom:2px}
-  .presets-wrap p{color:var(--text-muted);font-size:13px;margin-bottom:14px}
-  .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-  .preset{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 16px 16px;border-radius:18px;color:#fff;cursor:pointer;
-    border:1px solid color-mix(in srgb,var(--c) 45%,transparent);
-    background:radial-gradient(120% 90% at 80% 0%,color-mix(in srgb,var(--c) 42%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--c) 18%,#111827),#0b1020);
-    transition:transform .18s,box-shadow .18s,border-color .18s}
-  .preset:hover,.preset.active{transform:translateY(-4px);border-color:var(--c);box-shadow:0 14px 34px color-mix(in srgb,var(--c) 40%,transparent)}
-  .preset-art{position:relative;display:block;height:110px}
-  .preset-art img{position:absolute;width:56%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));transition:transform .2s}
-  .preset-art img:nth-child(1){left:22%;z-index:2}
-  .preset-art img:nth-child(2){left:-6%;top:8%;width:46%;height:82%;transform:rotate(-9deg);opacity:.9}
-  .preset-art img:nth-child(3){right:-6%;top:8%;width:46%;height:82%;transform:rotate(9deg);opacity:.9}
-  .preset:hover .preset-art img:nth-child(1){transform:scale(1.1)}
-  .preset-title{font-size:18px;font-weight:800}
-  .preset-meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .preset-meta b{background:var(--c);color:#0b1020;padding:3px 10px;border-radius:999px;font-size:13px;white-space:nowrap}
-  .preset-meta i{font-style:normal;font-size:12px;opacity:.7;white-space:nowrap}
-  #setResult{scroll-margin-top:90px}
-  @media(max-width:700px){.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .preset{padding:10px}.preset-art{height:70px}.preset-title{font-size:14px}.preset-meta{flex-direction:column;align-items:flex-start;gap:4px}}
-</style>`);
 presetArt();
+builder.querySelector('.hero').insertAdjacentHTML('beforeend', '<div id="invColors"></div>');
 
 setTimeout(() => document.body.classList.add('anim'), 400); // чтобы окно сета не мигало при загрузке
 
@@ -704,7 +636,7 @@ invBox.innerHTML = `<h2>Сет под мой инвентарь</h2>
   <form id="invForm"><input id="invUrl" class="ym-disable-keys" type="text" placeholder="https://steamcommunity.com/id/ваш_ник" autocomplete="off">
     <button type="submit" class="btn-set" id="invGo">Оценить</button></form>
   <div id="invResult" aria-live="polite"></div>`;
-presetBox.after(invBox);
+invPane.append(invBox);
 try { $('invUrl').value = localStorage.getItem('setskins_profile') || ''; } catch {}
 
 $('invForm').addEventListener('submit', async e => {
@@ -733,8 +665,8 @@ $('invForm').addEventListener('submit', async e => {
       <p class="inv-note">${rows.length > 6 ? `И ещё позиций: ${rows.length - 6}. ` : ''}${skipped ? `Без цены: ${skipped}. ` : ''}Оценка по ценам лотов на площадках, при продаже выйдет меньше из-за комиссий.</p>
       <div class="inv-actions">
         <button type="button" class="btn-set" data-inv="build">Собрать мой сет на ${rub(inventoryTotal)}</button>
-        <button type="button" class="cta-trade" data-inv="trade">⇄ Обменять на LIS</button></div>
-      <div id="invColors"></div>`;
+        <button type="button" class="btn-line" data-inv="trade">Обменять на LIS</button></div>
+      `;
     inventoryColor = autoColor(rows);
     track('inventory_loaded', { items: rows.length });
   } catch (err) {
@@ -743,7 +675,7 @@ $('invForm').addEventListener('submit', async e => {
   } finally { $('invGo').disabled = false; }
 });
 
-$('invResult').addEventListener('click', async e => {
+async function onInventory(e) {
   const chip = e.target.closest('[data-invcolor]');
   const b = chip || e.target.closest('[data-inv]');
   if (!b) return;
@@ -754,29 +686,11 @@ $('invResult').addEventListener('click', async e => {
   builder.querySelectorAll('[data-slot]').forEach(c => { c.checked = slots.includes(c.dataset.slot); });
   $('setColor').value = inventoryColor; $('setBudget').value = Math.floor(inventoryTotal); $('setWear').value = '';
   await buildSet(false);
+  showSection('builder');
   $('invColors').innerHTML = `<p>Цвет подобран по вашим скинам. Другой:</p><div class="inv-chips">${[...$('setColor').options]
     .map(o => `<button type="button" class="chip-btn${o.value === inventoryColor ? ' on' : ''}" data-invcolor="${o.value}">${esc(o.textContent)}</button>`).join('')}</div>`;
   $('setResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
+}
+$('invResult').addEventListener('click', onInventory);
+$('invColors').addEventListener('click', onInventory);
 
-document.head.insertAdjacentHTML('beforeend', `<style>
-  .inv{margin-bottom:26px;padding:18px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(135deg,rgba(59,130,246,.16),rgba(168,85,247,.12))}
-  .inv h2{font-size:20px;margin-bottom:4px}
-  .inv p{color:var(--text-muted);font-size:13px;margin:6px 0}
-  #invForm{display:flex;gap:8px;margin-top:10px}
-  #invUrl{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:16px}
-  #invForm .btn-set{width:auto;padding:0 22px}
-  .inv-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin-top:14px}
-  .inv-total b{font-size:28px}
-  .inv-list{list-style:none;margin:10px 0 0;padding:0}
-  .inv-list li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
-  .inv-list span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .inv-list strong{white-space:nowrap}
-  .inv-error{color:#fca5a5 !important}
-  .inv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .inv-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .inv-chips .on{border-color:#60a5fa;background:rgba(59,130,246,.3);color:#fff}
-  .inv-actions .btn-set,.inv-actions .cta-trade{width:auto;padding:12px 18px;justify-content:center}
-  @media(max-width:700px){.inv{padding:12px}#invForm{flex-direction:column}#invForm .btn-set{padding:12px;justify-content:center}
-    .inv-actions>*{width:100% !important}}
-</style>`);
