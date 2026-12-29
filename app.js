@@ -732,3 +732,18 @@ async function onInventory(e) {
 $('invResult').addEventListener('click', onInventory);
 $('invColors').addEventListener('click', onInventory);
 
+
+// ---------- Турниры: пока только объявление и счётчик желающих ----------
+function tourState() {
+  let joined = false;
+  try { joined = localStorage.getItem('setskins-tour') === '1'; } catch {}
+  $('tourJoin').disabled = joined;
+  $('tourJoin').textContent = joined ? 'Интерес учтён' : 'Хочу участвовать';
+}
+$('openTour').addEventListener('click', () => { tourState(); $('tour').showModal(); track('tournament_open'); });
+$('tourClose').addEventListener('click', () => $('tour').close());
+$('tourJoin').addEventListener('click', () => {
+  track('tournament_interest');
+  try { localStorage.setItem('setskins-tour', '1'); } catch {}
+  $('tourJoin').disabled = true; $('tourJoin').textContent = 'Интерес учтён';
+});
