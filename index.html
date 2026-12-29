@@ -314,6 +314,25 @@ aside.drawer.open{transform:translate(-50%,-50%);opacity:1;visibility:visible}
 }
 .rest .item-name,.rest .item-meta,.rest .item-foot{padding-left:8px;padding-right:8px}
 #setResult:empty+.presets-wrap{margin-top:12px}
+
+/* движение: только в ответ на действие */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes fade{from{opacity:0}}
+.item.new{animation:rise .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*35ms)}
+.builder,.compare,.inv-pane{animation:fade .3s ease both}
+#bar .plate img,#invResult>*{animation:fade .35s ease both}
+.backdrop.open,.swap-back.open{animation:fade .2s ease}
+.swap-back.open .swap-box{animation:rise .25s cubic-bezier(.2,.7,.2,1)}
+.tune[open]>:not(summary),.filters[open] .filter-grid{animation:rise .25s ease}
+.plate img,.preset-art img{transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+@media(hover:hover){
+  .item:hover .plate img{transform:scale(1.07)}
+  .preset:hover .preset-art img{transform:translateY(-5px)}
+}
+button,.btn-set{transition:color .2s,background-color .2s,border-color .2s,filter .2s,transform .12s,opacity .2s}
+button:active:not(:disabled),.btn-set:active{transform:scale(.96)}
+.preset{transition:border-color .2s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>

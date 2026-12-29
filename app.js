@@ -409,6 +409,35 @@ function renderBuilt() {
         <button type="button" class="btn-set" data-act="open">Оформить сет</button>
         <button type="button" class="text-btn" data-act="trade">Обменять свои скины на LIS</button></div></div>`;
   out.querySelectorAll('.plate img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
+  animateSet(out, total);
+}
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shownKeys = new Set(), shownTotal = 0, countFrame = 0;
+function animateSet(out, total) {
+  const keys = new Set();
+  let order = 0;
+  out.querySelectorAll('.item').forEach(el => {
+    const s = built[+el.querySelector('[data-pick]').dataset.pick], key = s.name + s.best.wear;
+    keys.add(key);
+    if (shownKeys.has(key)) return;
+    el.style.setProperty('--i', order++);
+    el.classList.add('new');
+    el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('new'); });
+  });
+  shownKeys = keys;
+  // сумма плавно «докручивается» от прошлой к новой
+  const label = out.querySelector('.summary strong'), from = shownTotal, start = performance.now();
+  shownTotal = total;
+  cancelAnimationFrame(countFrame);
+  if (calm() || from === total) return;
+  const step = now => {
+    const k = Math.min(1, Math.max(0, (now - start) / 600));
+    label.textContent = rub(from + (total - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) countFrame = requestAnimationFrame(step);
+  };
+  label.textContent = rub(from);
+  countFrame = requestAnimationFrame(step);
 }
 
 // ---------- Замена одного предмета ----------
